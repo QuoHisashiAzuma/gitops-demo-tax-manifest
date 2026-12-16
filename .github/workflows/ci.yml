@@ -1,0 +1,33 @@
+# マニフェストの構文チェック（ゴールデンパスから払い出し）
+#  - yamllint   : YAML の書き方
+#  - kubeconform: Kubernetes のリソースとして正しいか（スキーマ検証）
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    name: 構文チェック
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: yamllint
+        run: |
+          pip install yamllint
+          yamllint -d relaxed .
+      - name: kubeconform（Kubernetes のスキーマ検証）
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar xz
+          ./kubeconform -strict -summary -output pretty manifests/
+          if [ -d argocd ]; then
+            # Argo CD の Application は Kubernetes 標準外（CRD）なので、スキーマがなくても通す
+            ./kubeconform -strict -summary -ignore-missing-schemas argocd/
+          fi

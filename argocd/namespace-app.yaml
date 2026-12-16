@@ -1,0 +1,19 @@
+# Argo CD：namespace リポジトリを、指定したタグの内容で Kubernetes に反映する
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitops-demo-tax-namespace
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/QuoHisashiAzuma/gitops-demo-tax-namespace.git
+    # namespace リポジトリのタグ。namespace を変えたら PR でここを上げる
+    targetRevision: v0.0.0
+    path: manifests
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

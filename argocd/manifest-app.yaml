@@ -1,0 +1,20 @@
+# Argo CD：このリポジトリの manifests/ を、タグの内容で Kubernetes に反映する
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gitops-demo-tax-manifest
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/QuoHisashiAzuma/gitops-demo-tax-manifest.git
+    # CD の実行時に、push されたタグに置き換える
+    targetRevision: __MANIFEST_REVISION__
+    path: manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gitops-demo-tax
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

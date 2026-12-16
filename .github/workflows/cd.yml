@@ -1,0 +1,77 @@
+# CD（ゴールデンパスから払い出し）
+#  このリポジトリにタグ（v*）を push すると、使い捨ての Kubernetes（kind）に Argo CD を入れ、
+#  Argo CD が Git（namespace・マニフェストのリポジトリのタグ）を見てデプロイする。
+#  B-Sphere では、共通基盤の Argo CD がこの役割を担う。
+name: CD
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP: gitops-demo-tax
+
+jobs:
+  deploy:
+    name: Argo CD でデプロイ（使い捨ての Kubernetes）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Kubernetes（kind）を立てる
+        run: |
+          kind create cluster --name demo --wait 180s
+          kubectl get nodes
+
+      - name: Argo CD を入れる
+        run: |
+          kubectl create namespace argocd
+          kubectl apply -n argocd --server-side --force-conflicts \
+            -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+          kubectl -n argocd rollout status deploy/argocd-repo-server --timeout=300s
+          kubectl -n argocd rollout status statefulset/argocd-application-controller --timeout=300s
+
+      - name: Application を登録する（namespace → マニフェストの順）
+        run: |
+          kubectl apply -f argocd/namespace-app.yaml
+          kubectl -n argocd wait "application/${APP}-namespace" \
+            --for=jsonpath='{.status.sync.status}'=Synced --timeout=300s
+          sed "s/__MANIFEST_REVISION__/${GITHUB_REF_NAME}/" argocd/manifest-app.yaml | kubectl apply -f -
+
+      - name: 同期と起動を待つ
+        run: |
+          kubectl -n argocd wait "application/${APP}-manifest" \
+            --for=jsonpath='{.status.sync.status}'=Synced --timeout=300s
+          kubectl -n argocd wait "application/${APP}-manifest" \
+            --for=jsonpath='{.status.health.status}'=Healthy --timeout=300s
+          kubectl -n "$APP" rollout status "deploy/$APP" --timeout=180s
+
+      - name: 動作確認（デプロイされたアプリに問い合わせる）
+        run: |
+          kubectl -n "$APP" port-forward "svc/$APP" 8080:80 &
+          sleep 5
+          curl -fsS http://localhost:8080/healthz
+          echo
+          if [ -f smoke-test.sh ]; then bash smoke-test.sh http://localhost:8080; fi
+
+      - name: 結果を Summary に出す
+        if: always()
+        run: |
+          {
+            echo "## デプロイ結果"
+            echo '```'
+            kubectl -n argocd get applications -o wide || true
+            echo
+            kubectl -n "$APP" get deploy,pods,svc -o wide || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 失敗したときの情報
+        if: failure()
+        run: |
+          kubectl -n argocd get applications -o yaml || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -50 || true

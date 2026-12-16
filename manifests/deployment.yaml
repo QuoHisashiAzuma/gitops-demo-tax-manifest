@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitops-demo-tax
+  namespace: gitops-demo-tax
+  labels:
+    app: gitops-demo-tax
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitops-demo-tax
+  template:
+    metadata:
+      labels:
+        app: gitops-demo-tax
+    spec:
+      containers:
+        - name: app
+          # アプリのタグを公開したら、PR でここの版を上げる
+          image: ghcr.io/quohisashiazuma/gitops-demo-tax-app:v0.0.0
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 128Mi

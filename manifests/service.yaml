@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitops-demo-tax
+  namespace: gitops-demo-tax
+spec:
+  selector:
+    app: gitops-demo-tax
+  ports:
+    - port: 80
+      targetPort: 8080
