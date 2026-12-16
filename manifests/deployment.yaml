@@ -18,7 +18,7 @@ spec:
       containers:
         - name: app
           # アプリのタグを公開したら、PR でここの版を上げる
-          image: ghcr.io/quohisashiazuma/gitops-demo-tax-app:v0.0.0
+          image: ghcr.io/quohisashiazuma/gitops-demo-tax-app:v1.0.0
           ports:
             - containerPort: 8080
           readinessProbe:
